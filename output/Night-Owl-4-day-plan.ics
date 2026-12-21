@@ -1,0 +1,45 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Night Owl//Project Work Plan//EN
+CALSCALE:GREGORIAN
+BEGIN:VEVENT
+UID:night-owl-20261222@venkatesh-talada.github.io
+DTSTAMP:20261221T091052Z
+DTSTART:20261222T130000Z
+DTEND:20261222T140000Z
+SUMMARY:Zippto | Day 2 - Test midnight order cleaning
+DESCRIPTION:Check IST launch and 4 AM boundaries plus duplicate and refu
+ nd handling.\nRun tests then commit and push the completed changes.
+URL:https://github.com/venkatesh-talada/zippto-night-owl
+END:VEVENT
+BEGIN:VEVENT
+UID:night-owl-20261223@venkatesh-talada.github.io
+DTSTAMP:20261221T091052Z
+DTSTART:20261223T130000Z
+DTEND:20261223T141500Z
+SUMMARY:Zippto | Day 3 - Build city break-even scenarios
+DESCRIPTION:Reconcile 896 shifts and the baseline loss before changing d
+ emand.\nRun tests then commit and push the completed changes.
+URL:https://github.com/venkatesh-talada/zippto-night-owl
+END:VEVENT
+BEGIN:VEVENT
+UID:night-owl-20261224@venkatesh-talada.github.io
+DTSTAMP:20261221T091052Z
+DTSTART:20261224T130000Z
+DTEND:20261224T140000Z
+SUMMARY:Zippto | Day 4 - Chart the weekly fee effect
+DESCRIPTION:Plot weekly differences and confidence intervals per 100 ass
+ igned users.\nRun tests then commit and push the completed changes.
+URL:https://github.com/venkatesh-talada/zippto-night-owl
+END:VEVENT
+BEGIN:VEVENT
+UID:night-owl-20261225@venkatesh-talada.github.io
+DTSTAMP:20261221T091052Z
+DTSTART:20261225T130000Z
+DTEND:20261225T143000Z
+SUMMARY:Zippto | Day 5 - Verify the PDF and dashboard
+DESCRIPTION:Check 12 answers against SQL. Test public links and count co
+ mmit dates.\nRun tests then commit and push the completed changes.
+URL:https://github.com/venkatesh-talada/zippto-night-owl
+END:VEVENT
+END:VCALENDAR

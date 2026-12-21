@@ -1,0 +1,13 @@
+Repository
+https://github.com/venkatesh-talada/zippto-night-owl
+
+Dashboard
+https://venkatesh-talada.github.io/zippto-night-owl/
+
+Full PDF report including the one-page CFO memo
+https://venkatesh-talada.github.io/zippto-night-owl/output/pdf/Zippto-Night-Owl-report.pdf
+
+What you built, in 3 lines
+Zippto Night Owl uses Python, SQL and Streamlit to analyze 316,981 delivered orders across four cities, with AI assistance.
+Night orders earned ₹48.71 before store costs, but keeping stores open cost ₹70.23 per order, leaving a ₹21.52 loss.
+In a 42,000-user experiment, free delivery lifted night orders per user by 14.855%, but the lift faded by week eight. I recommend restoring the fee and testing fewer overnight stores.

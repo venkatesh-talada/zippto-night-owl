@@ -1,5 +1,5 @@
 # Zippto Night Owl | Investment review
-[Live Streamlit dashboard](https://venkatesh-talada.github.io/zippto-night-owl/) · [Complete report (PDF)](https://venkatesh-talada.github.io/zippto-night-owl/output/pdf/Zippto-Night-Owl-report.pdf) · [CFO memo (PDF)](output/pdf/CFO-memo.pdf) · [12 answers with SQL](Tables.md) · [Queries](answers.sql)
+[Live Streamlit dashboard](https://venkatesh-talada.github.io/zippto-night-owl/) · [Complete report (PDF)](https://venkatesh-talada.github.io/zippto-night-owl/output/pdf/Zippto-Night-Owl-report.pdf) · [CFO memo (PDF)](output/pdf/CFO-memo.pdf) · [12 answers with SQL](Tables.md) · [Queries](answers.sql) · [All documents](output/README.md)
 
 **The overnight service lost ₹21.52 per order.** The delivery fee waiver drove more orders but reduced contribution per assigned user. This Python and SQLite analysis covers 16 weeks of delivered orders, including the eight-week randomized pricing trial.
 

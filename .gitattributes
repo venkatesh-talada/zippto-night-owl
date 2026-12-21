@@ -1,0 +1,3 @@
+*.pdf binary
+*.docx binary
+*.ics -text whitespace=cr-at-eol
