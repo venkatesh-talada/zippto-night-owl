@@ -84,6 +84,10 @@ class NightOwl(unittest.TestCase):
             ("What is the refund rate?", "2.72%"),
             ("Day orders", "144,383"),
             ("Night orders hour 5", "No matching"),
+            ("GMV in Delhi", "I can look up"),
+            ("Orders yesterday", "time filters"),
+            ("Orders at 3pm", "time filters"),
+            ("Which city had the worst night margin?", "Hyderabad"),
             ("Why did demand fall?", "see the report")
         ]:
             with self.subTest(question=question):

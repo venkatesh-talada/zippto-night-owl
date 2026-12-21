@@ -67,12 +67,40 @@ PHRASES = {
 def ask(frame, prompt, current):
     """Use the active filters unless a question explicitly overrides a dimension."""
     q = " ".join(prompt.lower().strip(" ?!.").split())
+    cities = sorted(set(frame.city) - {"All"})
+    aliases = {"bangalore": "bengaluru", "bombay": "mumbai", "gurgaon": "gurugram",
+               "blr": "bengaluru", "hyd": "hyderabad"}
+    for alias, city in aliases.items():
+        q = re.sub(r"\b" + alias + r"\b", city, q)
+    if re.search(r"\b(today|yesterday|tomorrow|last|next|monday|tuesday|wednesday|"
+                 r"thursday|friday|saturday|sunday|jan\w*|feb\w*|march|apr\w*|may|"
+                 r"jun\w*|jul\w*|aug\w*|sep\w*|oct\w*|nov\w*|dec\w*|20\d{2}|am|pm)\b"
+                 r"|\d+:\d+|\d+[-/]\d+|\d+\s*(am|pm)\b", q):
+        return "For time filters, use week 1 to 8 or hour 0 to 23 in IST."
+    if re.search(r"\b(lift|conversion|forecast|predict|why|users?|significance|causal)\b", q):
+        return "For forecasts or assignment effects, see the report."
+    if re.search(r"\d", re.sub(r"\b(?:hour|week)\s*\d+\b", "", q)):
+        return "Use one week number or one hour at a time, for example “AOV in week 1”."
+    allowed = set(
+        "what was were is are the a an and of for in at on during with by per from how many "
+        "much show me give tell list please did have has had placed delivered there do does "
+        "all which city cities each week weeks weekly hour hours hourly ist band group assignment "
+        "arm day days daytime night nights nighttime vs compare versus free delivery control "
+        "highest lowest smallest largest biggest best worst most least negative losing positive "
+        "order orders deliveries volume demand value average basket size total profit cm margin "
+        "contribution loss gross merchandise gmv net aov repeat refund refunds refunded rate "
+        "timely time percentage percent store cost rent".split()
+    )
+    allowed.update(city.lower() for city in cities)
+    if set(re.findall(r"[a-z]+", q)) - allowed:
+        return ("I can look up one metric at a time for Bengaluru, Gurugram, Hyderabad or Mumbai. "
+                "Try “Night orders by city” or “AOV in week 2”.")
     metric = next((m for m, pattern in PHRASES.items() if re.search(pattern, q)), None)
-    if not metric or re.search(r"\b(lift|conversion|forecast|predict|why|user|significance|causal)\b", q):
+    if not metric:
         return "Ask about a dashboard metric. For forecasts or assignment effects, see the report."
     filters = current.copy()
     cuts = {
-        "city": [city for city in sorted(set(frame.city)-{"All"}) if city.lower() in q],
+        "city": [city for city in cities if city.lower() in q],
         "band": [b for b in ["Night", "Day"] if re.search(r"\b" + b.lower() + r"(?:time|s)?\b", q)],
         "experiment_group": [a for a in ["control", "free_delivery"]
                              if a.split("_")[0] in q],
@@ -111,11 +139,11 @@ def ask(frame, prompt, current):
         return f"No matching aggregate for {scope}. Try another band or hour."
     if not split:
         value = display(metric, result.iloc[0][metric])
-        return f"{scope} — {METRICS[metric]} is **{value}**."
+        return f"{scope}  ·  {METRICS[metric]}  **{value}**"
     series = result[metric]
     if re.search(r"worst|lowest|most negative|least|smallest|losing", q):
         series = series.nsmallest(1)
-    elif re.search(r"highest|best|largest|most", q):
+    elif re.search(r"highest|best|largest|biggest|most", q):
         series = series.nlargest(1)
     lines = [f"- {label(split, k)}  **{display(metric, v)}**" for k, v in series.items()]
     return f"{scope} — {METRICS[metric]}\n\n" + "\n".join(lines)
