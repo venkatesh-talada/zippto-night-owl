@@ -1,0 +1,17 @@
+# Only aggregate tables belong in the public dashboard.
+metrics.csv.gz
+orders.csv
+experiment_assignment.csv
+customers.csv
+stores.csv
+riders.csv
+*.sqlite*
+*.db
+*.zip
+*.bundle
+tmp/
+.env*
+.venv/
+__pycache__/
+.streamlit/secrets.toml
+*.pyc

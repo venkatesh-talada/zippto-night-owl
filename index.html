@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Night Owl · Zippto</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@stlite/browser@0.83.0/build/stlite.css">
+  <style>
+    #intro {max-width:670px;margin:11vh auto;padding:32px;color:#142d43;font:18px/1.55 system-ui}
+    #intro h1 {line-height:1.1;font-size:clamp(34px,6vw,58px);letter-spacing:-2px}
+    #intro b, #intro a {color:#08776e}
+    #intro small {display:block;font-size:14px;margin-top:40px}
+    #intro progress {width:100%;accent-color:#08776e}
+  </style>
+</head>
+<body>
+  <div id="root">
+    <main id="intro">
+      <b>ZIPPTO　 /　 NIGHT OWL</b>
+      <h1>Midnight delivery lost ₹21.52 per order.</h1>
+      <p>Each order earned ₹48.71 before overnight store costs. Keeping the stores open cost ₹70.23 per order.</p>
+      <a href="output/pdf/CFO-memo.pdf">Read the one-page memo</a>　 ·　
+      <a href="https://github.com/venkatesh-talada/zippto-night-owl">Full analysis</a>
+      <small id="status">Opening Streamlit. The first visit downloads Python and aggregate data.</small>
+      <progress aria-label="Loading dashboard"></progress>
+    </main>
+  </div>
+  <script type="module">
+    try {
+      const files = {};
+      const addFile = async name => {
+        const response = await fetch(name);
+        if (!response.ok) throw new Error("Missing " + name);
+        files[name] = await response.text();
+      };
+      const [{mount}] = await Promise.all([
+        import("https://cdn.jsdelivr.net/npm/@stlite/browser@0.83.0/build/stlite.js"),
+        ...["app.py", "explore.py", "summary.csv", "experiment.csv"].map(addFile)
+      ]);
+      mount({requirements:["pandas"],entrypoint:"app.py",files},document.getElementById("root"));
+    } catch (err) {
+      const status = document.getElementById("status");
+      if (status) status.textContent = "Dashboard files could not load. Refresh the page or open the report above.";
+      document.querySelector("#intro progress")?.remove();
+      console.error(err);
+    }
+  </script>
+</body>
+</html>
