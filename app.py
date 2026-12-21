@@ -140,4 +140,5 @@ with chat:
 
 st.divider()
 st.markdown(f"[CFO memo · PDF]({SITE}output/pdf/CFO-memo.pdf)　 /　 "
-            f"[Full report]({REPO}#readme)　 /　 [12 answers and SQL]({REPO}/blob/main/Tables.md)")
+            f"[Full report · PDF]({SITE}output/pdf/Zippto-Night-Owl-report.pdf)　 /　 "
+            f"[12 answers and SQL]({REPO}/blob/main/Tables.md)")

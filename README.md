@@ -1,5 +1,5 @@
 # Zippto Night Owl | Investment review
-[Live Streamlit dashboard](https://venkatesh-talada.github.io/zippto-night-owl/) · [CFO memo (PDF)](output/pdf/CFO-memo.pdf) · [12 answers with SQL](Tables.md) · [Queries](answers.sql)
+[Live Streamlit dashboard](https://venkatesh-talada.github.io/zippto-night-owl/) · [Complete report (PDF)](https://venkatesh-talada.github.io/zippto-night-owl/output/pdf/Zippto-Night-Owl-report.pdf) · [CFO memo (PDF)](output/pdf/CFO-memo.pdf) · [12 answers with SQL](Tables.md) · [Queries](answers.sql)
 
 **The overnight service lost ₹21.52 per order.** The delivery fee waiver drove more orders but reduced contribution per assigned user. This Python and SQLite analysis covers 16 weeks of delivered orders, including the eight-week randomized pricing trial.
 
@@ -71,7 +71,7 @@ All 42,000 assignments enter the analysis including zero-order users. The 21,098
 
 Orders per assigned user is the primary measure. Independent user totals retain repeated orders together. Ratio intervals use user-level delta-method errors. Buyer-only comparisons condition on adoption and can reflect changes in buyer mix. Allocated margin intervals treat shared costs as fixed at observed allocations. Variable margin better measures pricing effects when opening costs stay fixed. Shared capacity could create spillovers. Secondary tests are exploratory without multiple-testing correction.
 
-Weekly extra orders per 100 assigned users fell from **2.90 → 2.15 → 1.03 → 1.14 → 0.82 → 1.02 → 0.61 → 0.00**. Comparing weeks 5–8 with weeks 1–4 within each user, the weekly treatment gap shrank by 1.19 orders per 100 (95% CI 0.79–1.59, p<.001). This supports novelty. Even though 85.72% of night buyers repeated, persistent incremental demand remains unproven.
+Weekly extra orders per 100 assigned users fell from **2.90 → 2.14 → 1.03 → 1.14 → 0.82 → 1.02 → 0.61 → 0.00**. Comparing weeks 5–8 with weeks 1–4 within each user, the weekly treatment gap shrank by 1.19 orders per 100 (95% CI 0.79–1.59, p<.001). This supports novelty. Even though 85.72% of night buyers repeated, persistent incremental demand remains unproven.
 
 ## Daytime spillover and four-week forecast
 
