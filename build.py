@@ -12,8 +12,6 @@ from experiment import readout
 DATA = Path("..")
 LAUNCH = pd.Timestamp("2026-09-28")
 LAST_DATE = pd.Timestamp("2026-11-22")
-COST = json.loads((DATA / "cost_sheet.json").read_text())
-FIXED = COST["night_store_cost_per_store_per_night_inr"]
 
 
 def read(name):
@@ -26,29 +24,46 @@ def table(frame):
     return "\n".join("| " + " | ".join(map(str, row)) + " |" for row in lines) + "\n"
 
 
-def deliveries(stores, assignment):
-    raw = read("orders")
-    exact = raw.duplicated().sum()
-    raw["utc"] = raw.created_at.str.endswith("Z")
-    assert raw.utc.eq(raw.source_system.eq("legacy_pos")).all()
-    clock = pd.to_datetime(raw.created_at.str.rstrip("Z").str.replace("T", " "))
-    raw["ist"] = clock + pd.to_timedelta(raw.utc.astype(int) * 330, unit="m")
+def order_times(created_at, source_system):
+    """Return the raw UTC flag for Q11 and the local IST clock for all date filters."""
+    utc = created_at.str.endswith("Z", na=False)
+    if (not source_system.isin(["app", "legacy_pos"]).all()
+            or not utc.eq(source_system.eq("legacy_pos")).all()):
+        raise ValueError("Timestamp zone does not match the order source")
+    clock = pd.to_datetime(created_at.str.removesuffix("Z").str.replace("T", " "),
+                           format="%Y-%m-%d %H:%M:%S")
+    if clock.isna().any():
+        raise ValueError("Missing order timestamp")
+    # App timestamps already use IST. Shift only legacy UTC rows, including date rollovers.
+    return utc, clock.where(~utc, clock + pd.Timedelta(hours=5, minutes=30))
+
+
+def hour_band(ist_hour):
+    """Classify local hours in [00:00, 04:00) as night."""
+    return np.where(ist_hour < 4, "Night", "Day")
+
+
+def clean_deliveries(raw, stores):
+    """Normalize before deduplication, retaining the raw row count for the audit."""
+    utc, ist = order_times(raw.created_at, raw.source_system)
     city = raw.store_id.map(stores.set_index("store_id").city)
     assert city.notna().all()
-    changed = (city != raw.city).sum()
-    raw["city"] = city
+    ledger = raw.assign(utc=utc, ist=ist, city=city)
 
     # Repeats can come from different clocks. Check for financial conflicts
     # before taking the first representation of each transaction.
-    normalized = raw.drop(columns=["created_at", "source_system", "utc"])
-    unique = raw.drop_duplicates("order_id")
-    assert len(normalized.drop_duplicates()) == len(unique)
+    normalized = ledger.drop(columns=["created_at", "source_system", "utc"])
+    unique = ledger.drop_duplicates("order_id")
+    if len(normalized.drop_duplicates()) != len(unique):
+        raise ValueError("Conflicting rows for the same order ID after normalization")
     real = unique.loc[~unique.is_test]
     refunds = real.loc[real.status == "REFUNDED"]
     orders = real.loc[real.status == "DELIVERED"].copy()
-    assert refunds.order_id.str.endswith("-R").all() and (refunds.gmv < 0).all()
+    if not (refunds.order_id.str.endswith("-R").all() and (refunds.gmv < 0).all()):
+        raise ValueError("Refunds require an -R suffix and negative GMV")
     by_parent = -refunds.groupby(refunds.order_id.str.removesuffix("-R")).gmv.sum()
-    assert by_parent.index.isin(orders.order_id).all()
+    if not by_parent.index.isin(orders.order_id).all():
+        raise ValueError("Refund without a delivered parent order")
     orders["refund"] = orders.order_id.map(by_parent).fillna(0)
     assert abs(orders.refund.sum() + refunds.gmv.sum()) < .01
     assert orders.delivered_minutes.notna().all()
@@ -56,27 +71,38 @@ def deliveries(stores, assignment):
     orders["hour"] = orders.ist.dt.hour
     orders["date"] = orders.ist.dt.normalize()
     orders["week"] = (orders.date - LAUNCH).dt.days // 7 + 1
-    orders["band"] = np.where(orders.hour < 4, "Night", "Day")
+    orders["band"] = hour_band(orders.hour)
     orders["timely"] = orders.delivered_minutes <= orders.promised_minutes
-    orders["revenue"] = (COST["gross_margin_on_goods"] * (orders.gmv - orders.discount)
+
+    audit = pd.Series({
+        "Raw rows": len(raw),
+        "Exact copies": raw.duplicated().sum(),
+        "Duplicate IDs removed": len(raw) - len(unique),
+        "Raw UTC rows": utc.sum(),
+        "City fixes": (city != raw.city).sum(),
+        "Raw test flags": raw.is_test.sum(),
+        "Unique tests removed": unique.is_test.sum(),
+        **real.status.value_counts().to_dict(),
+    })
+    return ledger, orders, audit
+
+
+def price_deliveries(orders, assignment, cost):
+    orders["revenue"] = (cost["gross_margin_on_goods"] * (orders.gmv - orders.discount)
                          + orders.delivery_fee)
     rates = read("cost_rider_by_hour").set_index("hour").rider_cost_per_order
     orders["rider"] = orders.hour.map(rates)
-    orders["pack"] = COST["packaging_cost_per_order"]
+    orders["pack"] = cost["packaging_cost_per_order"]
     orders["variable"] = orders.revenue - orders.rider - orders.pack
     orders = orders.merge(assignment[["customer_id", "experiment_group"]],
                           validate="m:1", how="left", on="customer_id")
     assert orders.experiment_group.notna().all() and orders.variable.notna().all()
     assert orders.date.max() == LAST_DATE and orders.order_id.is_unique
 
-    print("Raw, exact copies, duplicate IDs, UTC, city fixes, raw tests, unique tests:")
-    print(len(raw), exact, len(raw)-len(unique), raw.utc.sum(), changed,
-          raw.is_test.sum(), unique.is_test.sum())
-    print(real.status.value_counts().to_string())
-    return raw, orders
+    return orders
 
 
-def allocate(orders, stores):
+def allocate(orders, stores, fixed):
     post = orders.loc[orders.date >= LAUNCH].copy()
     night = post.loc[post.band == "Night"]
     enabled = stores.loc[stores.night_enabled]
@@ -87,15 +113,15 @@ def allocate(orders, stores):
     counts = actual.size().reindex(calendar, fill_value=0)
     assert counts.sum() == len(night)
     post["rent"] = 0.0
-    post.loc[night.index, "rent"] = FIXED / actual.gmv.transform("size")
+    post.loc[night.index, "rent"] = fixed / actual.gmv.transform("size")
     post["cm"] = post.variable - post.rent
 
     # Keep empty shifts as a separate ledger in SQLite. No fictitious deliveries.
     idle = counts[counts == 0].reset_index()[["store_id", "date"]].merge(enabled)
     idle["week"] = (idle.date - LAUNCH).dt.days // 7 + 1
-    idle["rent"] = FIXED
-    assert abs(post.rent.sum() + idle.rent.sum() - FIXED * len(calendar)) < .01
-    print(f"{len(calendar)} store-nights including {len(idle)} idle, INR {len(calendar)*FIXED:,.0f}")
+    idle["rent"] = fixed
+    assert abs(post.rent.sum() + idle.rent.sum() - fixed * len(calendar)) < .01
+    print(f"{len(calendar)} store-nights including {len(idle)} idle, INR {len(calendar)*fixed:,.0f}")
     return post, idle
 
 
@@ -121,12 +147,16 @@ def answers(tables):
 
 
 def build():
+    cost = json.loads((DATA / "cost_sheet.json").read_text())
     users = read("experiment_assignment")
     users = users.merge(read("customers"), on="customer_id", how="left", validate="1:1")
     assert users.city.notna().all() and users.assigned_at.eq(str(LAUNCH.date())).all()
     stores = read("stores")
-    raw, orders = deliveries(stores, users)
-    post, idle = allocate(orders, stores)
+    raw, orders, audit = clean_deliveries(read("orders"), stores)
+    print(audit.to_string())
+    orders = price_deliveries(orders, users, cost)
+    post, idle = allocate(orders, stores, cost["night_store_cost_per_store_per_night_inr"])
+    print(f"{len(post):,} post-launch deliveries, {post.band.eq('Night').sum():,} at night")
     report = "# Night Owl · Analysis tables\n\n"
     report += "All amounts in INR. Week 1 starts 28 September 2026. Queries run in SQLite.\n\n"
     report += answers(dict(raw=raw, delivered=orders, post=post, idle=idle, assignment=users))

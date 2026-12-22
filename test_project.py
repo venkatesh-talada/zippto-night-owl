@@ -7,7 +7,93 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from build import LAUNCH, clean_deliveries
 from explore import ALL, KEYS, ask, select
+
+
+class OrderCleaning(unittest.TestCase):
+    """Use synthetic orders to exercise the same cleaning steps as the full build."""
+
+    def setUp(self):
+        self.stores = pd.DataFrame([{"store_id": "S1", "city": "Bengaluru"}])
+        self.app = dict(order_id="A1", store_id="S1", city="Bengaluru",
+                        created_at="2026-09-28 00:02:52", source_system="app",
+                        status="DELIVERED", gmv=500.0, is_test=False,
+                        promised_minutes=10, delivered_minutes=10)
+        self.utc = dict(self.app, city="BLR", source_system="legacy_pos",
+                        created_at="2026-09-27T18:32:52Z")
+        self.refund = dict(self.app, order_id="A1-R", status="REFUNDED",
+                           gmv=-75.0, delivered_minutes=None)
+
+    def clean(self, *rows):
+        return clean_deliveries(pd.DataFrame(rows), self.stores)
+
+    def test_launch_and_four_am_boundaries(self):
+        _, orders, _ = self.clean(
+            dict(self.utc, order_id="before", created_at="2026-09-27T18:29:59Z"),
+            dict(self.utc, order_id="launch", created_at="2026-09-27T18:30:00Z"),
+            self.utc,
+            dict(self.app, order_id="last", created_at="2026-09-28 03:59:59"),
+            dict(self.app, order_id="first", created_at="2026-09-28 04:00:00"),
+            dict(self.utc, order_id="same", created_at="2026-09-27T22:30:00Z"),
+        )
+        self.assertEqual(orders.ist.tolist(), list(pd.to_datetime([
+            "2026-09-27 23:59:59", "2026-09-28 00:00:00", "2026-09-28 00:02:52",
+            "2026-09-28 03:59:59", "2026-09-28 04:00:00", "2026-09-28 04:00:00",
+        ])))
+        self.assertEqual(orders.week.tolist(), [0, 1, 1, 1, 1, 1])
+        self.assertEqual(orders.band.tolist(), ["Day", "Night", "Night", "Night", "Day", "Day"])
+        night = orders.loc[(orders.date >= LAUNCH) & (orders.band == "Night")]
+        self.assertEqual(night.order_id.tolist(), ["launch", "A1", "last"])
+
+    def test_mixed_clock_duplicate_and_refund(self):
+        for rows in [(self.utc, self.app, self.refund), (self.refund, self.app, self.utc)]:
+            with self.subTest(first=rows[0]["source_system"]):
+                ledger, orders, audit = self.clean(*rows)
+                self.assertEqual(len(ledger), 3)
+                self.assertEqual(audit["Raw UTC rows"], 1)
+                self.assertEqual(audit["City fixes"], 1)
+                self.assertEqual(audit["Duplicate IDs removed"], 1)
+                self.assertEqual(audit["REFUNDED"], 1)
+                self.assertEqual(orders.order_id.tolist(), ["A1"])
+                self.assertEqual(orders.city.tolist(), ["Bengaluru"])
+                self.assertEqual(orders.gmv.sum(), 500)
+                self.assertEqual(orders.refund.sum(), 75)
+                self.assertEqual((orders.gmv - orders.refund).sum(), 425)
+
+    def test_exact_refund_duplicate_is_applied_once(self):
+        _, orders, audit = self.clean(self.app, self.refund, self.refund)
+        self.assertEqual(audit["Exact copies"], 1)
+        self.assertEqual(audit["REFUNDED"], 1)
+        self.assertEqual(orders.refund.tolist(), [75])
+
+    def test_exclude_test_and_cancelled_orders_after_deduplication(self):
+        test = dict(self.app, order_id="test", is_test=True)
+        cancelled = dict(self.app, order_id="cancel", status="CANCELLED", delivered_minutes=None)
+        _, orders, audit = self.clean(test, self.app, test, cancelled)
+        self.assertEqual(audit["Raw test flags"], 2)
+        self.assertEqual(audit["Unique tests removed"], 1)
+        self.assertEqual(audit["CANCELLED"], 1)
+        self.assertEqual(orders.order_id.tolist(), ["A1"])
+        self.assertTrue(orders.timely.item())  # Exactly on the promised minute.
+
+    def test_reject_conflicting_amounts(self):
+        with self.assertRaisesRegex(ValueError, "Conflicting rows"):
+            self.clean(self.app, dict(self.utc, gmv=600))
+
+    def test_reject_invalid_refunds(self):
+        with self.assertRaisesRegex(ValueError, "negative GMV"):
+            self.clean(self.app, dict(self.refund, gmv=75))
+        with self.assertRaisesRegex(ValueError, "suffix"):
+            self.clean(self.app, dict(self.refund, order_id="A1-refund"))
+        with self.assertRaisesRegex(ValueError, "without a delivered parent"):
+            self.clean(self.app, dict(self.refund, order_id="other-R"))
+
+    def test_reject_ambiguous_clocks(self):
+        for row in [dict(self.utc, source_system="app"), dict(self.app, source_system="legacy_pos"),
+                    dict(self.app, source_system="unknown"), dict(self.app, created_at=None)]:
+            with self.subTest(row=row), self.assertRaises(ValueError):
+                self.clean(self.app, dict(row, order_id="bad"))
 
 
 class NightOwl(unittest.TestCase):

@@ -32,6 +32,12 @@ The dashboard opens on night deliveries. Choose **All** under Hour band for the 
 
 Only 1,133 raw rows were exact copies. The other 2,569 repeats differed in city or timestamp representation. After normalization there were zero conflicting transactions. Removing the -R suffix **after** deduplication preserved refunds. All matched, with no change to delivery count. All deliveries had assignment and delivery time. Blank promo codes require no inference because discounts are recorded directly. Night includes midnight and excludes 04:00. An order on the promised minute qualifies as on time.
 
+### Check the midnight cutoff
+
+An order recorded at 18:32:52 UTC on 27 September becomes 00:02:52 IST on 28 September. Converting before filtering puts it in the first night of the pilot. An app record showing that same local time needs no adjustment.
+
+Run `python -m unittest -v test_project.OrderCleaning` after installing the requirements. These tests use synthetic rows and the same cleaning code as the full analysis. One case sends a ₹500 delivery through both clocks and adds a ₹75 refund. The expected result is one delivery, one refund and ₹425 net GMV, regardless of which copy appears first. The full suite (`python -m unittest -v`) also runs with just the files in this repository.
+
 ## Where the margin goes
 
 | Per order, ₹ | Day | Night |

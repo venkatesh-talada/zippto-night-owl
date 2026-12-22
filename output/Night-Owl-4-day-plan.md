@@ -10,13 +10,13 @@
 
 **Time budget** — 60 minutes. Work in `build.py` and `test_project.py`.
 
-- [ ] Extract the time conversion and day/night classification into small functions used by the actual pipeline.
-- [ ] Test the UTC launch crossing. A timestamp of 27 September at 18:32:52 UTC should become 28 September at 00:02:52 IST and qualify as a launch-night order.
-- [ ] Test 03:59:59 IST as night and 04:00:00 as day. Confirm a local timestamp stays unchanged.
-- [ ] Add a synthetic duplicate pair in UTC and IST plus one negative refund. Confirm one delivery, one refund and no duplicate money.
-- [ ] Run the analysis and confirm 316,981 deliveries overall, 173,726 since launch and 29,343 at night. Keep source data and staging files local.
+- [x] Extract the time conversion and day/night classification into small functions used by the actual pipeline.
+- [x] Test the UTC launch crossing. A timestamp of 27 September at 18:32:52 UTC should become 28 September at 00:02:52 IST and qualify as a launch-night order.
+- [x] Test 03:59:59 IST as night and 04:00:00 as day. Confirm a local timestamp stays unchanged.
+- [x] Add a synthetic duplicate pair in UTC and IST plus one negative refund. Confirm one delivery, one refund and no duplicate money.
+- [x] Run the analysis and confirm 316,981 deliveries overall, 173,726 since launch and 29,343 at night. Keep source data and staging files local.
 
-**Suggested commit** — `Test IST launch boundaries, duplicate orders and refund matching`
+**Commit** — `Test IST launch boundaries, duplicate orders and refund matching`
 
 **Practice** — Explain why an evening UTC timestamp can count as a night order on the following day.
 
