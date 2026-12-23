@@ -1,5 +1,6 @@
-"""Shared dashboard lookups and a small, deterministic question parser."""
+"""Dashboard lookups, overnight economics and a deterministic question parser."""
 
+import math
 import re
 
 KEYS = ["city", "band", "week", "experiment_group", "hour"]
@@ -11,6 +12,10 @@ METRICS = {
     "Store": "Store cost / order",
 }
 ALL = dict.fromkeys(KEYS, "All")
+
+# v1.1 cost sheet and pilot calendar. Every enabled shift is paid, even if idle.
+STORE_NIGHT_COST = 2300
+STORE_NIGHTS_PER_CITY = 4 * 56
 
 
 def select(frame, filters, split=None):
@@ -28,6 +33,36 @@ def select(frame, filters, split=None):
             subset.index = subset.index.astype(int)
         subset = subset.sort_index()
     return subset[list(METRICS)]
+
+
+def break_even(frame, change_pct=0):
+    """Scale each city's night orders by the same percentage, holding coverage fixed.
+
+    Keep fractional demand as an expectation. Only round for presentation.
+    The Pilot row pools money and orders before calculating per-order amounts.
+    """
+    if not math.isfinite(change_pct) or change_pct < -100:
+        raise ValueError("Demand change must be finite and at least -100%")
+    cities = select(frame, {"band": "Night"}, "city")
+    if len(cities) != 4 or not cities.index.is_unique or not cities.Orders.gt(0).all():
+        raise ValueError("Use all four cities with observed night deliveries")
+    result = cities[["Orders", "Contribution"]].copy()
+    result["StoreNights"] = STORE_NIGHTS_PER_CITY
+    result["FixedCost"] = result.StoreNights * STORE_NIGHT_COST
+    # Check the published cost allocation before adding it back exactly once.
+    allocated = cities.Store * cities.Orders
+    if not (allocated - result.FixedCost).abs().lt(.01).all():
+        raise ValueError("Night store costs do not match the full pilot calendar")
+    result.loc["Pilot"] = result.sum()
+    before_store = result.Contribution + result.FixedCost
+    result["Unit"] = before_store / result.Orders
+    result["Observed"] = result.Orders / result.StoreNights
+    result["Target"] = STORE_NIGHT_COST / result.Unit.where(result.Unit > 0)
+    result["GrowthPct"] = 100 * (result.Target / result.Observed - 1)
+    factor = 1 + change_pct / 100
+    result["Scenario"] = result.Observed * factor
+    result["ScenarioCM"] = before_store * factor - result.FixedCost
+    return result
 
 
 def display(key, value):

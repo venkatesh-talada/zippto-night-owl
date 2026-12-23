@@ -62,6 +62,22 @@ The cost sheet defines revenue on discounted GMV. Refunds reduce net GMV in Q2 a
 
 The full calendar covers 16 enabled stores × 56 nights = 896 charges totaling ₹2,060,800. Zero were empty. Each store-night shares its own charge equally across deliveries before any filters. Q6–7 subtract any idle costs separately. For the dashboard, idle costs would be spread across night deliveries in the same city and week. See [city and hour detail](Tables.md).
 
+### Try the break-even scenario
+
+Open **Break-even** on the [dashboard](https://venkatesh-talada.github.io/zippto-night-owl/) and choose **Try +45%**. With 45% more night orders in each city, the eight-week loss of ₹631,513 turns into a ₹11,666 gain. Only Bengaluru and Mumbai cover their costs. Move the slider back to +44% and the network loses ₹2,627. **Reset** restores observed demand.
+
+| City | Observed orders per store-night | Break-even orders per store-night | Growth needed |
+|---|---:|---:|---:|
+| Bengaluru | 44.96 | 46.57 | 3.6% |
+| Mumbai | 40.06 | 47.91 | 19.6% |
+| Hyderabad | 22.59 | 46.32 | 105.0% |
+| Gurugram | 23.39 | 48.23 | 106.2% |
+| **Pilot** | **32.75** | **47.22** | **44.2%** |
+
+Each night order contributed ₹48.71 on average before store costs. Dividing ₹2,300 by the unrounded contribution per order gives the break-even average of 47.22 deliveries per store-night. The pilot calculation pools all orders and costs across both pricing groups and all eight weeks. Operations filters do not change the scenario.
+
+The slider varies demand from −100% to +125% while holding prices, order mix, unit costs and store coverage fixed. Even with no deliveries the stores cost ₹2,060,800. This scenario assumes enough capacity to serve extra orders. It does not predict demand.
+
 ## Did the waiver build a habit?
 
 All 42,000 assignments enter the analysis including zero-order users. The 21,098 free and 20,902 control split is consistent with 50/50 (two-sided normal approximation p=.339). City mix, pre-period orders and GMV show little imbalance. Free users had signed up 2.95 days more recently on average (p=.009). Adjusting for signup age, city and pre-launch order count gives +0.09683 night orders per user (95% CI 0.06721 to 0.12646 using HC1 robust errors), close to the raw +0.09658. All observed night fees matched the assignment, ₹0 versus ₹25.

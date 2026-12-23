@@ -1,12 +1,16 @@
 """Streamlit front end. All inputs are public aggregates."""
 
+from html import escape
+
 import pandas as pd
 import streamlit as st
 
-from explore import KEYS, LABELS, METRICS, ask, display, label, select
+from explore import (KEYS, LABELS, METRICS, STORE_NIGHT_COST, STORE_NIGHTS_PER_CITY,
+                     ask, break_even, display, label, select)
 
 REPO = "https://github.com/venkatesh-talada/zippto-night-owl"
 SITE = "https://venkatesh-talada.github.io/zippto-night-owl/"
+MAX_GROWTH = 125
 st.set_page_config(page_title="Night Owl · Zippto", page_icon="🌙", layout="wide")
 
 
@@ -15,6 +19,90 @@ def load():
     data = pd.read_csv("summary.csv", dtype={"week": str, "hour": str})
     effects = pd.read_csv("experiment.csv").set_index("Measure")
     return data, effects
+
+
+def set_demand(value):
+    st.session_state.demand_change = value
+
+
+def city_comparison(cities):
+    """One shared scale for all four bars. The marker is each city's own target."""
+    max_orders = cities.Observed.max() * (1 + MAX_GROWTH / 100)
+    scale = max(max_orders, cities.Target.fillna(0).max(), 1) * 1.04
+    rows = []
+    for city, row in cities.sort_values("GrowthPct").iterrows():
+        marker, target, growth = "", "Never", "—"
+        if pd.notna(row.Target):
+            marker = f'<i style="left:{100 * row.Target / scale:.4f}%"></i>'
+            target = f"{row.Target:.2f}"
+            growth = f"{row.GrowthPct:+.1f}%"
+        state = "covered" if row.ScenarioCM >= 0 else "short"
+        rows.append(
+            f'<tr class="{state}"><th scope="row">{escape(city)}</th>'
+            f'<td>{display("CM", row.Unit)}</td>'
+            f'<td aria-hidden="true"><div class="track"><b style="width:'
+            f'{100 * row.Scenario / scale:.4f}%"></b>{marker}</div></td>'
+            f'<td>{row.Observed:.2f}</td><td><b>{row.Scenario:.2f}</b></td>'
+            f'<td>{target}</td><td>{growth}</td>'
+            f'<td><b>{display("Contribution", row.ScenarioCM)}</b></td></tr>'
+        )
+    st.markdown(
+        '<div class="cityplot"><table aria-label="Overnight break-even by city"><thead>'
+        '<tr><th>City</th><th>Before store<br>cost / order</th>'
+        '<th>Orders / store-night</th><th>Observed</th><th>Scenario</th><th>Target</th>'
+        '<th>Growth<br>needed</th><th>8-week<br>contribution</th></tr></thead>'
+        '<tbody>' + "".join(rows) + '</tbody></table></div>', unsafe_allow_html=True)
+
+
+@st.fragment
+def show_break_even(frame):
+    st.subheader("Can more orders cover overnight costs?")
+    st.caption("Full pilot · All four cities, eight weeks and both pricing groups. "
+               "Operations filters do not apply.")
+    control, demo, reset = st.columns([5, 1, 1], vertical_alignment="center")
+    change = control.slider("Change in night orders", -100, MAX_GROWTH, 0, format="%d%%",
+                            key="demand_change")
+    demo.button("Try +45%", on_click=set_demand, args=(45,), use_container_width=True)
+    reset.button("Reset", on_click=set_demand, args=(0,), use_container_width=True)
+    result = break_even(frame, change)
+    pilot = result.loc["Pilot"]
+    cities = result.drop(index="Pilot")
+    target = f"{pilot.Target:.2f}" if pd.notna(pilot.Target) else "Unreachable"
+    cards = [
+        ("Scenario orders / store-night", f"{pilot.Scenario:.2f}"),
+        ("Before store cost / order", display("CM", pilot.Unit)),
+        ("Break-even orders / store-night", target),
+        ("8-week contribution", display("Contribution", pilot.ScenarioCM)),
+    ]
+    st.markdown('<div class="statgrid pilot">' + "".join(
+        f'<div class="stat"><span>{name}</span><b>{value}</b></div>'
+        for name, value in cards) + '</div>', unsafe_allow_html=True)
+    covered = cities.ScenarioCM.ge(0).sum()
+    if pd.notna(pilot.Target):
+        demand = "At observed demand" if not change else (
+            f"With {abs(change)}% {'more' if change > 0 else 'fewer'} orders")
+        st.markdown(f"The pilot needs **{pilot.GrowthPct:.1f}% more orders** than the observed "
+                    f"{pilot.Observed:.2f} per store-night to break even. "
+                    f"{demand}, **{covered} of {len(cities)} cities** cover overnight costs.")
+    if result.Target.isna().any():
+        st.info("Where contribution before store cost is zero or negative, no order volume "
+                "can cover the fixed overnight charge.")
+    city_comparison(cities)
+    st.caption("Bars show scenario orders per store-night. The vertical mark is the break-even "
+               "target. Growth needed is relative to observed demand. Contribution covers "
+               "all eight weeks at the selected volume.")
+    with st.expander("Calculation and assumptions"):
+        st.write(f"Each city paid for 4 stores × 56 nights = {STORE_NIGHTS_PER_CITY} store-nights. "
+                 f"Across {pilot.StoreNights:,.0f} store-nights at ₹{STORE_NIGHT_COST:,} each, "
+                 f"the pilot paid ₹{pilot.FixedCost:,.0f}, even if a shift had no orders.")
+        st.write("Add the fixed store cost back to observed contribution and divide by deliveries. "
+                 "This gives the amount each order earns after rider and packaging costs. "
+                 "Divide the nightly store charge by that amount to find the break-even target.")
+        st.write("The slider changes orders by the same percentage in every city. Multiply the "
+                 "unrounded expected orders by contribution per order before store costs, then "
+                 "subtract the full fixed charge. Pilot averages use total orders and costs.")
+    st.caption("Scenario only. Prices, order mix, unit costs and store coverage stay fixed. "
+               "Rider or store capacity may limit growth.")
 
 
 df, effects = load()
@@ -27,7 +115,20 @@ st.markdown("""
 line-height:1.45;letter-spacing:-.035em}
 .stat span {font-size:14px;opacity:.78}
 .statgrid {display:grid;grid-template-columns:repeat(6,1fr);gap:1rem}
-@media(max-width:960px){.statgrid{grid-template-columns:repeat(3,1fr)}}
+.statgrid.pilot {grid-template-columns:repeat(4,1fr)}
+.cityplot {overflow-x:auto;font-variant-numeric:tabular-nums}
+.cityplot table {width:100%;white-space:nowrap}
+.cityplot table :is(td,th) {border:0;border-bottom:1px solid #89a3b64d;
+padding:12px 9px;text-align:right;font-size:14px}
+.cityplot thead th {font-size:13px;opacity:.78;line-height:1.25}
+.cityplot table :is(td,th):is(:first-child,:nth-child(3)) {text-align:left}
+.cityplot .track {min-width:136px;background:#89a3b633;height:10px;position:relative;border-radius:3px}
+.cityplot .track b {display:block;height:100%;border-radius:3px;background:var(--bar)}
+.cityplot .track i {position:absolute;top:-5px;width:2px;height:20px;background:currentColor}
+.cityplot .covered {--bar:#16877e}
+.cityplot .short {--bar:#df694d}
+@media(max-width:960px){.statgrid{grid-template-columns:repeat(3,1fr)}
+.statgrid.pilot{grid-template-columns:repeat(2,1fr)}}
 @media(max-width:530px){.statgrid{grid-template-columns:repeat(2,1fr)}}
 </style>
 <div class="eyebrow">ZIPPTO　 /　 OPERATIONS　　 28 SEP – 22 NOV 2026</div>
@@ -35,7 +136,7 @@ line-height:1.45;letter-spacing:-.035em}
 st.title("Night Owl")
 st.markdown("Midnight delivery lost **₹21.52 per order** across the pilot. "
             "Explore the gaps by city, week and delivery fee.")
-view, study, chat = st.tabs(["Operations", "Fee experiment", "Ask the data"])
+view, scenario, study, chat = st.tabs(["Operations", "Break-even", "Fee experiment", "Ask the data"])
 
 with view:
     filters = {}
@@ -94,6 +195,9 @@ with view:
     st.download_button("Download breakdown", detail.to_csv(), "night-owl.csv", "text/csv")
     st.caption("Overnight store costs are allocated before filtering. Assignment filters show "
                "delivered orders. See Fee experiment for results per assigned user.")
+
+with scenario:
+    show_break_even(df)
 
 with study:
     st.subheader("The waiver raised frequency, but the lift faded")

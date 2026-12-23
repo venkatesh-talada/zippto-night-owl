@@ -8,7 +8,7 @@ import numpy as np
 import pandas as pd
 
 from build import LAUNCH, clean_deliveries
-from explore import ALL, KEYS, ask, select
+from explore import ALL, KEYS, ask, break_even, select
 
 
 class OrderCleaning(unittest.TestCase):
@@ -135,6 +135,74 @@ class NightOwl(unittest.TestCase):
         hours = self.df[self.df.hour != "All"].groupby(dims).Orders.sum()
         self.assertEqual(len(parents), 5 * 3 * 9 * 3)
         self.assertTrue(hours.reindex(parents.index).eq(parents.Orders).all())
+
+    def test_break_even_reconciles_to_observed_pilot(self):
+        baseline = break_even(self.df)
+        cities = baseline.drop(index="Pilot")
+        self.assertTrue(cities.StoreNights.eq(224).all())
+        self.assertTrue(cities.FixedCost.eq(224 * 2300).all())
+        self.assertTrue(np.allclose(cities.ScenarioCM, cities.Contribution, atol=.01, rtol=0))
+        self.assertTrue(np.allclose(cities.Unit * cities.Target, 2300))
+        self.assertAlmostEqual(cities.loc["Bengaluru", "GrowthPct"], 3.58, places=2)
+        self.assertAlmostEqual(cities.loc["Mumbai", "GrowthPct"], 19.60, places=2)
+        pilot = baseline.loc["Pilot"]
+        self.assertEqual(pilot.Orders, 29343)
+        self.assertEqual(pilot.StoreNights, 896)
+        self.assertEqual(pilot.FixedCost, 2060800)
+        self.assertAlmostEqual(pilot.Observed, 32.75, places=2)
+        self.assertAlmostEqual(pilot.Unit, 48.71, places=2)
+        self.assertAlmostEqual(pilot.Target, 47.22, places=2)
+        self.assertAlmostEqual(pilot.GrowthPct, 44.18, places=2)
+        self.assertAlmostEqual(pilot.ScenarioCM, -631513.43, places=2)
+        self.assertAlmostEqual(pilot.ScenarioCM, select(self.df, self.night).iloc[0].Contribution,
+                               places=2)
+
+    def test_demand_changes_orders_but_never_fixed_costs(self):
+        base = break_even(self.df)
+        empty = break_even(self.df, -100)
+        self.assertTrue(empty.Scenario.eq(0).all())
+        self.assertTrue(empty.ScenarioCM.eq(-base.FixedCost).all())
+        for change in (-50, 45, 125):
+            with self.subTest(change=change):
+                result = break_even(self.df, change)
+                self.assertTrue(result.FixedCost.equals(base.FixedCost))
+                self.assertTrue(result.Target.equals(base.Target))
+                self.assertTrue(np.allclose(result.Scenario, base.Observed * (1 + change / 100)))
+                self.assertAlmostEqual(result.loc["Pilot", "ScenarioCM"],
+                                       result.drop(index="Pilot").ScenarioCM.sum(), places=2)
+
+    def test_city_and_pilot_thresholds(self):
+        for city, growth in break_even(self.df).GrowthPct.items():
+            with self.subTest(city=city):
+                self.assertAlmostEqual(break_even(self.df, growth).loc[city, "ScenarioCM"], 0,
+                                       places=5)
+        self.assertLess(break_even(self.df, 44).loc["Pilot", "ScenarioCM"], 0)
+        demo = break_even(self.df, 45)
+        self.assertAlmostEqual(demo.loc["Pilot", "ScenarioCM"], 11665.53, places=2)
+        self.assertEqual(set(demo.index[demo.ScenarioCM >= 0]), {"Pilot", "Bengaluru", "Mumbai"})
+        self.assertTrue(break_even(self.df, 125).ScenarioCM.gt(0).all())
+
+    def test_nonpositive_unit_contribution_cannot_cover_store(self):
+        data = self.df.copy()
+        for extra_loss in (0, 100):
+            with self.subTest(extra_loss=extra_loss):
+                data.loc[data.city == "Mumbai", "Contribution"] = -224 * 2300 - extra_loss
+                row = break_even(data, 125).loc["Mumbai"]
+                self.assertTrue(pd.isna(row.Target) and pd.isna(row.GrowthPct))
+                self.assertLessEqual(row.ScenarioCM, -224 * 2300)
+
+    def test_break_even_uses_only_full_pilot_nights(self):
+        mask = (self.df.band.eq("Night") & self.df.city.ne("All") & self.df.week.eq("All")
+                & self.df.hour.eq("All") & self.df.experiment_group.eq("All"))
+        full = self.df.loc[mask]
+        pd.testing.assert_frame_equal(break_even(self.df), break_even(full))
+        with self.assertRaisesRegex(ValueError, "four cities"):
+            break_even(self.df[self.df.experiment_group == "control"])
+        with self.assertRaisesRegex(ValueError, "calendar"):
+            break_even(full.assign(Store=full.Store / 2))
+        for bad in [-101, float("nan"), float("inf")]:
+            with self.assertRaises(ValueError):
+                break_even(self.df, bad)
 
     def test_idle_shift_is_charged_once(self):
         sql = Path("answers.sql").read_text().split(";")

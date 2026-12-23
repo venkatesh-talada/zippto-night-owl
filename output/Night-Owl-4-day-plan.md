@@ -24,12 +24,12 @@
 
 **Time budget** — 75 minutes. Work in `app.py`, `explore.py` and `test_project.py`.
 
-- [ ] Add a city comparison for overnight break-even. Use all eight weeks and both pricing groups, labelled clearly. Keep the control separate from the Operations filters to avoid attributing an entire store shift to a single pricing group.
-- [ ] Calculate observed orders per store-night, contribution before store cost and the number of orders required to cover ₹2,300. Use 224 store-nights per city and 896 across the pilot.
-- [ ] Show a demand-change slider with a 0% default. Hold pricing, order mix, store coverage and unit costs fixed. Explain that this is a scenario and capacity may limit it.
-- [ ] Verify the default gives 32.75 deliveries per store-night approximately, ₹48.71 contribution before store cost, 47.22 orders to break even and −₹631,513 total contribution. If unit contribution is zero or negative, explain why no volume can cover the cost.
+- [x] Add a city comparison for overnight break-even. Use all eight weeks and both pricing groups, labelled clearly. Keep the control separate from the Operations filters to avoid attributing an entire store shift to a single pricing group.
+- [x] Calculate observed orders per store-night, contribution before store cost and the number of orders required to cover ₹2,300. Use 224 store-nights per city and 896 across the pilot.
+- [x] Show a demand-change slider with a 0% default. Hold pricing, order mix, store coverage and unit costs fixed. Explain that this is a scenario and capacity may limit it.
+- [x] Verify the default gives 32.75 deliveries per store-night approximately, ₹48.71 contribution before store cost, 47.22 orders to break even and −₹631,513 total contribution. If unit contribution is zero or negative, explain why no volume can cover the cost.
 
-**Suggested commit** — `Add city break-even scenarios and validate overnight costs`
+**Commit** — `Add city break-even scenarios and validate overnight costs`
 
 **Practice** — Explain why a store can lose money overnight even when an extra delivery helps cover costs.
 
