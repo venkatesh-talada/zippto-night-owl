@@ -93,7 +93,13 @@ All 42,000 assignments enter the analysis including zero-order users. The 21,098
 
 Orders per assigned user is the primary measure. Independent user totals retain repeated orders together. Ratio intervals use user-level delta-method errors. Buyer-only comparisons condition on adoption and can reflect changes in buyer mix. Allocated margin intervals treat shared costs as fixed at observed allocations. Variable margin better measures pricing effects when opening costs stay fixed. Shared capacity could create spillovers. Secondary tests are exploratory without multiple-testing correction.
 
-Weekly extra orders per 100 assigned users fell from **2.90 → 2.14 → 1.03 → 1.14 → 0.82 → 1.02 → 0.61 → 0.00**. Comparing weeks 5–8 with weeks 1–4 within each user, the weekly treatment gap shrank by 1.19 orders per 100 (95% CI 0.79–1.59, p<.001). This supports novelty. Even though 85.72% of night buyers repeated, persistent incremental demand remains unproven.
+### Read the weekly confidence intervals
+
+Open **Fee experiment** on the [dashboard](https://venkatesh-talada.github.io/zippto-night-owl/). Each dot shows extra night orders per 100 assigned users, calculated as the free group’s rate minus the control group’s rate. Vertical bars show exploratory 95% confidence intervals. The dashed line marks zero. Hover over a point or expand **Weekly rates by group and confidence intervals** for the underlying numbers.
+
+Week 1 showed **2.90 extra orders per 100 users** (95% CI 2.22 to 3.58). The intervals for weeks 7 and 8 include zero. Week 8’s estimate was **−0.0024** (95% CI −0.63 to +0.63), consistent with a small gain or loss. The eight weekly intervals have no multiple-comparison adjustment.
+
+Comparing weeks 5–8 with weeks 1–4 within each assigned user, the weekly gap shrank by **1.19 orders per 100** (95% CI 0.79 to 1.59, p<.001). This supports a novelty effect. The 85.72% repeat rate describes people who already bought at night. It cannot establish whether the fee waiver built a lasting habit. The experiment tested the fee, so a decision to close stores needs separate evidence.
 
 ## Daytime spillover and four-week forecast
 

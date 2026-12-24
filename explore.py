@@ -65,6 +65,17 @@ def break_even(frame, change_pct=0):
     return result
 
 
+def weekly_fee_effects(effects):
+    """Use the full assignment-level experiment, with all rates per 100 users."""
+    weeks = [f"Week {i}" for i in range(1, 9)]
+    fields = ["Control", "Free", "Difference", "95% low", "95% high"]
+    # The interval is for free minus control. Copy both endpoints from the
+    # user-level test, before rounding or scaling any values for display.
+    weekly = effects.loc[weeks, fields] * 100
+    weekly.index.name = "Week"
+    return weekly
+
+
 def display(key, value):
     if key == "Orders":
         return f"{value:,.0f}"

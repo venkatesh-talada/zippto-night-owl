@@ -37,12 +37,12 @@
 
 **Time budget** — 60 minutes. Work in `app.py`, `test_project.py` and the existing `experiment.csv` input.
 
-- [ ] Add an eight-week chart of free minus control orders per 100 assigned users, with the 95% interval and a zero reference line. Use the existing Difference, 95% low and 95% high columns multiplied by 100.
-- [ ] Show the distinction between orders per assigned user and conversion. Keep all 42,000 users in the experiment and label the weekly intervals as exploratory.
-- [ ] Check that week 1 is about +2.90 extra orders per 100 and week 8 is near zero with an interval spanning zero. Test that the Operations filters do not alter the experiment results.
-- [ ] Keep the existing 14.855% overall lift and ₹12.48 reduction in night contribution per assigned user before store costs. Distinguish the randomized fee decision from the untested decision to close stores.
+- [x] Add an eight-week chart of free minus control orders per 100 assigned users, with the 95% interval and a zero reference line. Use the existing Difference, 95% low and 95% high columns multiplied by 100.
+- [x] Show the distinction between orders per assigned user and conversion. Keep all 42,000 users in the experiment and label the weekly intervals as exploratory.
+- [x] Check that week 1 is about +2.90 extra orders per 100 and week 8 is near zero with an interval spanning zero. Test that the Operations filters do not alter the experiment results.
+- [x] Keep the existing 14.855% overall lift and ₹12.48 reduction in night contribution per assigned user before store costs. Distinguish the randomized fee decision from the untested decision to close stores.
 
-**Suggested commit** — `Show weekly fee effects with 95% confidence intervals`
+**Commit** — `Show weekly fee effects with 95% confidence intervals`
 
 **Practice** — Explain how free delivery can generate more orders and still reduce contribution.
 

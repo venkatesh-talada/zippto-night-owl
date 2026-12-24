@@ -1,5 +1,6 @@
 """Checks for the published v1.1 release. Raw customer data is not required."""
 
+import importlib.util
 import sqlite3
 import unittest
 from pathlib import Path
@@ -8,7 +9,7 @@ import numpy as np
 import pandas as pd
 
 from build import LAUNCH, clean_deliveries
-from explore import ALL, KEYS, ask, break_even, select
+from explore import ALL, KEYS, ask, break_even, select, weekly_fee_effects
 
 
 class OrderCleaning(unittest.TestCase):
@@ -226,6 +227,71 @@ class NightOwl(unittest.TestCase):
         self.assertAlmostEqual(t-c, self.effects.loc["Night orders", "Difference"])
         self.assertLess(self.effects.loc["Night variable CM", "95% high"], 0)
         self.assertGreater(self.effects.loc["Week 8", "p"], .9)
+
+    def test_weekly_rates_include_nonbuyers(self):
+        weekly = weekly_fee_effects(self.effects)
+        self.assertEqual(weekly.index.tolist(), [f"Week {i}" for i in range(1, 9)])
+        for group, column, assigned in [("free_delivery", "Free", 21098),
+                                        ("control", "Control", 20902)]:
+            totals = select(self.df, dict(self.night, experiment_group=group), "week").Orders
+            np.testing.assert_allclose(weekly[column], 100 * totals.to_numpy() / assigned)
+        np.testing.assert_allclose(weekly.Difference, weekly.Free - weekly.Control, atol=1e-7)
+        self.assertAlmostEqual(weekly.Difference.sum() / 100,
+                               self.effects.loc["Night orders", "Difference"])
+
+    def test_weekly_intervals_and_fading_effect(self):
+        weekly = weekly_fee_effects(self.effects)
+        for end in ("95% low", "95% high"):
+            np.testing.assert_allclose(weekly[end], 100 * self.effects.loc[weekly.index, end])
+        self.assertTrue(weekly.Difference.between(weekly["95% low"], weekly["95% high"]).all())
+        first, last = weekly.loc["Week 1"], weekly.loc["Week 8"]
+        self.assertAlmostEqual(first.Difference, 2.90, places=2)
+        self.assertAlmostEqual(first["95% low"], 2.22, places=2)
+        self.assertAlmostEqual(first["95% high"], 3.58, places=2)
+        self.assertAlmostEqual(last.Difference, 0, places=2)
+        self.assertLess(last["95% low"], 0)
+        self.assertGreater(last["95% high"], 0)
+        gap = self.effects.loc["Late minus early, weekly"]
+        early, late = weekly.Difference.iloc[:4], weekly.Difference.iloc[4:]
+        self.assertAlmostEqual(late.mean() - early.mean(), gap.Difference * 100)
+        self.assertLess(gap["95% high"], 0)
+
+    def test_conversion_and_margin_use_different_units(self):
+        conversion = self.effects.loc["Night conversion %"]
+        self.assertAlmostEqual(conversion.Difference, .35, places=2)
+        self.assertLess(conversion["95% low"], 0)
+        self.assertGreater(conversion["95% high"], 0)
+        self.assertGreater(self.effects.loc["Night orders", "95% low"], 0)
+        self.assertAlmostEqual(self.effects.loc["Night variable CM", "Difference"], -12.48,
+                               places=2)
+
+    @unittest.skipUnless(importlib.util.find_spec("streamlit"), "Requires Streamlit for UI testing")
+    def test_experiment_is_independent_of_operations_filters(self):
+        from streamlit.testing.v1 import AppTest
+
+        app = AppTest.from_file(str(Path("app.py").resolve()), default_timeout=45).run()
+
+        def study_view():
+            self.assertFalse(app.exception)
+            tab = next(tab for tab in app.tabs if tab.label == "Fee experiment")
+            text = " ".join(item.value for item in tab.markdown)
+            self.assertIn("+14.855%", text)
+            self.assertIn("+0.35 pp", text)
+            self.assertIn("₹12.48", text)
+            self.assertIn("42,000", tab.caption[0].value)
+            return text, [table.value.copy() for table in tab.dataframe]
+
+        before, tables = study_view()
+        pd.testing.assert_frame_equal(tables[0], weekly_fee_effects(self.effects).round(4))
+        filters = {"City": "Mumbai", "Hour band": "Day", "Week": "5", "Assignment": "control"}
+        for widget in app.selectbox:
+            widget.select(filters[widget.label])
+        app.run()
+        self.assertEqual({widget.label: widget.value for widget in app.selectbox}, filters)
+        after, filtered = study_view()
+        self.assertEqual(before, after)
+        for expected, actual in zip(tables, filtered, strict=True):
+            pd.testing.assert_frame_equal(expected, actual)
 
     def test_questions(self):
         for question, expected in [

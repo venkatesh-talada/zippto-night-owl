@@ -6,7 +6,7 @@ import pandas as pd
 import streamlit as st
 
 from explore import (KEYS, LABELS, METRICS, STORE_NIGHT_COST, STORE_NIGHTS_PER_CITY,
-                     ask, break_even, display, label, select)
+                     ask, break_even, display, label, select, weekly_fee_effects)
 
 REPO = "https://github.com/venkatesh-talada/zippto-night-owl"
 SITE = "https://venkatesh-talada.github.io/zippto-night-owl/"
@@ -105,6 +105,105 @@ def show_break_even(frame):
                "Rider or store capacity may limit growth.")
 
 
+def fee_chart(weekly):
+    """Plot the effect and its interval on one common orders-per-100 scale."""
+    data = weekly.reset_index()
+    data["Estimate"] = data.Difference.map(lambda x: "≈0" if abs(x) < .005 else f"{x:+.2f}")
+    x = {"field": "Week", "type": "ordinal", "sort": None,
+         "axis": {"title": None, "labelAngle": 0, "labelPadding": 9}}
+    y = {"field": "Difference", "type": "quantitative",
+         "axis": {"title": None, "tickMinStep": 1}}
+    low, high = [dict(y, field=f"95% {end}") for end in ("low", "high")]
+    color = {"condition": {"test": "datum['95% low'] <= 0 && datum['95% high'] >= 0",
+                           "value": "#9282ce"}, "value": "#15978b"}
+    tip = [{"field": "Week", "type": "ordinal"}] + [
+        {"field": field, "type": "quantitative", "format": ".4f" if field == "Difference" else ".2f"}
+        for field in ["Free", "Control", "Difference", "95% low", "95% high"]]
+    interval = {"x": x, "color": color, "tooltip": tip}
+    layers = [
+        {"mark": {"type": "rule", "strokeDash": [5, 4], "color": "#8796a6", "strokeWidth": 2},
+         "encoding": {"y": {"datum": 0, "type": "quantitative", "title": None}}},
+        {"mark": {"type": "line", "color": "#8493a6", "opacity": .55, "strokeWidth": 1.5},
+         "encoding": {"x": x, "y": y}},
+        {"mark": {"type": "rule", "strokeWidth": 2.5},
+         "encoding": {**interval, "y": low, "y2": {"field": "95% high"}}},
+        *[{"mark": {"type": "tick", "orient": "horizontal", "size": 14, "thickness": 2},
+           "encoding": {**interval, "y": endpoint}} for endpoint in (low, high)],
+        {"mark": {"type": "point", "filled": True, "size": 105, "opacity": 1},
+         "encoding": {**interval, "y": y}},
+        {"mark": {"type": "text", "dy": -13, "fontWeight": "bold", "fontSize": 12},
+         "encoding": {**interval, "y": high, "text": {"field": "Estimate"}}},
+    ]
+    st.vega_lite_chart(data, {"height": 240, "layer": layers}, use_container_width=True)
+
+
+def show_experiment(effects):
+    st.subheader("Free delivery increased orders but reduced contribution")
+    st.caption("All 42,000 assigned users, including nonbuyers · 21,098 free delivery · "
+               "20,902 control · Independent of Operations filters")
+    orders = effects.loc["Night orders"]
+    conversion = effects.loc["Night conversion %"]
+    margin = effects.loc["Night variable CM"]
+    lift = 100 * (orders.Free / orders.Control - 1)
+    cards = [
+        ("Night orders per assigned user", f"{lift:+.3f}%",
+         f"{orders.Control:.4f} control → {orders.Free:.4f} free"),
+        ("Night conversion", f"{conversion.Difference:+.2f} pp",
+         f"{conversion.Control:.2f}% control → {conversion.Free:.2f}% free"),
+        ("Night contribution per user before store costs", display("CM", margin.Difference),
+         f"₹{margin.Control:.2f} control → ₹{margin.Free:.2f} free"),
+    ]
+    st.markdown('<div class="statgrid study">' + "".join(
+        f'<div class="stat"><span>{name}</span><b>{value}</b><span>{detail}</span></div>'
+        for name, value, detail in cards) + '</div>', unsafe_allow_html=True)
+    st.write("Order frequency includes every night delivery. Conversion is the share of assigned "
+             "users who ordered at night at least once. The order lift was clear "
+             "(95% CI +10.09% to +19.83%). "
+             f"The conversion difference was uncertain (95% CI {conversion['95% low']:.2f} "
+             f"to {conversion['95% high']:+.2f} percentage points).")
+
+    weekly = weekly_fee_effects(effects)
+    chart, notes = st.columns([2.2, 1])
+    with chart:
+        st.markdown("**Extra night orders per 100 assigned users** · Free minus control")
+        fee_chart(weekly)
+        st.caption("Dots show weekly differences. Bars show exploratory 95% confidence "
+                   "intervals, without adjustment for multiple comparisons. The dashed "
+                   "line marks zero. Purple intervals include zero.")
+    with notes:
+        st.markdown("**Did the effect last?**")
+        first, last = weekly.loc["Week 1"], weekly.loc["Week 8"]
+        st.markdown(f"**Week 1** brought {first.Difference:.2f} extra orders per 100 users "
+                    f"(95% CI {first['95% low']:.2f} to {first['95% high']:.2f}).")
+        st.markdown(f"**Week 8** was close to zero (95% CI {last['95% low']:.2f} to "
+                    f"{last['95% high']:+.2f}). A small gain or loss is still plausible.")
+        # The paired user-level contrast is stored as late minus early.
+        gap = effects.loc["Late minus early, weekly"]
+        st.markdown(f"The weekly gap shrank by **{-100 * gap.Difference:.2f} orders per 100** from "
+                    f"weeks 1–4 to weeks 5–8 (95% CI {-100 * gap['95% high']:.2f} to "
+                    f"{-100 * gap['95% low']:.2f}). That fits a novelty effect. Eight weeks cannot "
+                    "establish a lasting habit.")
+    st.markdown(f"**Fee decision** · The extra orders did not cover the lost fees. "
+                f"Night contribution fell **₹{-margin.Difference:.2f} per assigned user** "
+                f"before fixed store costs (95% CI for the loss ₹{-margin['95% high']:.2f} "
+                f"to ₹{-margin['95% low']:.2f}). The experiment tested fee waivers. "
+                "Closing stores would need a separate test.")
+    with st.expander("Weekly rates by group and confidence intervals"):
+        st.caption("Night orders per 100 assigned users in each group. The interval is for "
+                   "the difference between groups. Values are shown to four decimal places.")
+        st.line_chart(weekly[["Control", "Free"]], color=["#7966c6", "#12837b"])
+        st.dataframe(weekly.round(4), use_container_width=True)
+    st.markdown("**Eight-week results**")
+    metrics = ["Night conversion %", "Night orders", "Orders / night buyer",
+               "Night AOV", "Night CM / order", "Night variable CM", "Day orders"]
+    readout = effects.loc[metrics].copy()
+    readout["p"] = readout.p.map(lambda x: "<0.001" if x < .001 else f"{x:.3f}")
+    st.dataframe(readout.round(4), use_container_width=True)
+    st.caption("Differences are free minus control. Conversion uses percentage points (pp). "
+               "Night and day orders and variable contribution use all assigned users. "
+               "Buyer-only comparisons can reflect who chose to order.")
+
+
 df, effects = load()
 st.markdown("""
 <style>
@@ -116,6 +215,7 @@ line-height:1.45;letter-spacing:-.035em}
 .stat span {font-size:14px;opacity:.78}
 .statgrid {display:grid;grid-template-columns:repeat(6,1fr);gap:1rem}
 .statgrid.pilot {grid-template-columns:repeat(4,1fr)}
+.statgrid.study {grid-template-columns:repeat(3,1fr)}
 .cityplot {overflow-x:auto;font-variant-numeric:tabular-nums}
 .cityplot table {width:100%;white-space:nowrap}
 .cityplot table :is(td,th) {border:0;border-bottom:1px solid #89a3b64d;
@@ -129,7 +229,8 @@ padding:12px 9px;text-align:right;font-size:14px}
 .cityplot .short {--bar:#df694d}
 @media(max-width:960px){.statgrid{grid-template-columns:repeat(3,1fr)}
 .statgrid.pilot{grid-template-columns:repeat(2,1fr)}}
-@media(max-width:530px){.statgrid{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:530px){.statgrid{grid-template-columns:repeat(2,1fr)}
+.statgrid.study{grid-template-columns:1fr;gap:0}}
 </style>
 <div class="eyebrow">ZIPPTO　 /　 OPERATIONS　　 28 SEP – 22 NOV 2026</div>
 """, unsafe_allow_html=True)
@@ -200,23 +301,7 @@ with scenario:
     show_break_even(df)
 
 with study:
-    st.subheader("The waiver raised frequency, but the lift faded")
-    st.caption("Full pilot · 21,098 assigned free delivery and 20,902 control. Includes nonbuyers. "
-               "Operations filters do not apply.")
-    st.markdown("**+14.855%** night orders per assigned user (95% CI +10.09% to +19.83%). "
-                "Night contribution before fixed costs fell **₹12.48 per assigned user**.")
-    weekly = effects.loc[[f"Week {i}" for i in range(1, 9)], ["Control", "Free"]] * 100
-    st.markdown("**Night orders per 100 assigned users**")
-    st.line_chart(weekly, color=["#7966c6", "#12837b"])
-    st.caption("The weekly gap shrank by 1.19 orders per 100 users from the first four weeks "
-               "to the last four (95% CI 0.79–1.59).")
-    metrics = ["Night conversion %", "Night orders", "Orders / night buyer",
-               "Night AOV", "Night CM / order", "Night variable CM", "Day orders"]
-    readout = effects.loc[metrics].copy()
-    readout["p"] = readout.p.map(lambda x: "<0.001" if x < .001 else f"{x:.3f}")
-    st.dataframe(readout.round(4), use_container_width=True)
-    st.caption("Differences are free minus control. Conversion differences are percentage points. "
-               "Night variable CM is per assigned user. The experiment tested pricing only.")
+    show_experiment(effects)
 
 with chat:
     st.subheader("Ask about delivered orders")
