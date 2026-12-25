@@ -50,9 +50,13 @@
 
 **Time budget** — 60–90 minutes. Add `verify_submission.py` and document it in `README.md`.
 
-- [ ] Build an offline check that reads the report with pypdf, matches all 12 answers to `Tables.md`, confirms the SQL appendix matches `answers.sql` after whitespace normalization, and checks that page 1 matches the one-page CFO memo. Document the optional pypdf dependency.
-- [ ] Test the checker against a temporary changed value to confirm it catches a mismatch. Do not edit the published report for this test.
-- [ ] Update the README walkthrough for the two new visuals. Refresh the public report at the same URL if your verified findings change.
+- [x] Build an [offline check](../verify_submission.py) that reads the report with pypdf, matches all 12 answers to `Tables.md`, confirms the SQL appendix matches `answers.sql` after whitespace normalization, and checks that page 1 matches the one-page CFO memo. Document the optional pypdf dependency.
+- [x] [Test the checker](../test_submission.py) against temporary changes to results, SQL and the memo. The published report stays unchanged.
+- [x] Update the README walkthrough for the two new visuals. A full rebuild reproduced the published answer table and both aggregate CSV files.
+- [x] Add a dashboard test covering all four filters and the hourly breakdown. Prepare [timed speaking notes and practice questions](Presentation.md).
+
+### After deployment
+
 - [ ] Open the public links in a private browser window after deployment. Check the four filters, drill-down, download, experiment chart and a sample question. Mumbai at night should show 8,973 orders and −₹9.41 per order.
 - [ ] Rehearse the two-minute pitch and describe your own work and AI assistance accurately.
 

@@ -3,7 +3,14 @@
 
 **The overnight service lost ₹21.52 per order.** The delivery fee waiver drove more orders but reduced contribution per assigned user. This Python and SQLite analysis covers 16 weeks of delivered orders, including the eight-week randomized pricing trial.
 
-The dashboard opens on night deliveries. Choose **All** under Hour band for the full post-launch period. The **Fee experiment** tab includes everyone assigned, even if they never ordered. In **Ask the data**, try “Which city had the worst night margin?” or “AOV by city”. The question tool uses local keyword matching and the selected filters. It cannot explain causality or predict demand.
+## Two-minute dashboard walkthrough
+
+1. **Operations** opens on 29,343 night deliveries. Select Mumbai and keep Week and Assignment at All. The city had 8,973 night orders and lost ₹9.41 per delivery. Choose **Hour IST** under **Drill down by** and download the breakdown. The four hours should add up to 8,973.
+2. **Break-even** uses all 896 store-nights. Select **Try +45%**. The pilot turns positive by ₹11,666, but only Bengaluru and Mumbai cover costs. Select **Reset** to return to actual demand. This scenario holds prices, coverage and unit costs constant.
+3. **Fee experiment** retains all 42,000 assigned users, even if they never ordered. Compare the first and last dots and expand the weekly data. The week-eight interval spans zero. The fee waiver raised order frequency over eight weeks while reducing contribution per user.
+4. **Ask the data** uses local keyword matching and the current Operations filters. Choose **Worst city by night margin** with Week and Assignment at All. Hyderabad lost ₹52.14 per night order. The tool cannot explain causality or predict demand.
+
+[Two-minute speaking notes and interview questions](output/Presentation.md) · [Verify the report offline](#verify-the-report-offline)
 
 ## CFO memo | 28 September – 22 November 2026
 
@@ -106,6 +113,20 @@ Comparing weeks 5–8 with weeks 1–4 within each assigned user, the weekly gap
 Night buyers averaged 3.439 daytime orders after launch versus 3.437 for other users. Before launch the same groups averaged 3.454 and 3.399. Whether someone orders at night is self-selected. The randomized waiver added an estimated 0.033 day orders/user (95% CI −0.026 to 0.091). Across all hours, variable contribution fell ₹7.47/user (95% CI −13.77 to −1.16).
 
 With coverage and fees unchanged, forecast **3,538 night orders** each for weeks starting 23 Nov, 30 Nov, 7 Dec and 14 Dec, or **14,152 total**. For weeks 5–8, using the preceding week missed by 55 orders on average in absolute terms. A trailing four-week average missed by 89.1 and would predict 14,280 total. This small backtest favors the simpler baseline. Even a 10% upside scenario (15,567 orders) falls short of the 21,154 needed at current unit economics. Eight weeks cannot establish festive seasonality or predict the proposed policy change.
+
+## Verify the report offline
+
+With Python 3.11 or newer, install the optional PDF reader once. These checks use only the published repository files and run without internet access after installation.
+
+```sh
+python -m pip install "pypdf>=5"
+python verify_submission.py
+python -m unittest -v test_submission
+```
+
+The [verifier](verify_submission.py) checks that the one-page memo text matches page 1 of the report, compares every result on page 2 with [Tables.md](Tables.md), and checks the 12 internal links to the SQL appendix. It compares each query in both documents with [answers.sql](answers.sql) after normalizing whitespace. A mismatch produces a nonzero exit code. The [tests](test_submission.py) change temporary copies, including a reversed margin sign, swapped experiment groups and an incorrect join.
+
+This checks consistency across the v1.1 documents. To recompute the answers from the source orders, follow the replication steps below. The dashboard runs without pypdf.
 
 ## AI judgment and replication
 

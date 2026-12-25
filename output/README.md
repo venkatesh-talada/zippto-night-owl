@@ -16,6 +16,8 @@ The [dataset guide](dataset/README.md) and [original questions](dataset/question
 
 ## Walkthrough and project planning
 
+- [Two-minute presentation](Presentation.md) includes the break-even scenario, weekly experiment chart and practice answers.
+- [Offline report checks](../README.md#verify-the-report-offline) compare the CFO memo, 12 answers and linked SQL with the repository files.
 - [Hackathon walkthrough (PDF)](pdf/Zippto-walkthrough.pdf) covers the two-minute pitch, live demo and practice questions.
 - [Submission links and three-line summary](Submission-links.txt) lists the public links for the entry form.
 - [Four-day improvement plan](Night-Owl-4-day-plan.md) and [calendar file](Night-Owl-4-day-plan.ics) describe proposed work for 22–25 December 2026.

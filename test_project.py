@@ -293,6 +293,26 @@ class NightOwl(unittest.TestCase):
         for expected, actual in zip(tables, filtered, strict=True):
             pd.testing.assert_frame_equal(expected, actual)
 
+    @unittest.skipUnless(importlib.util.find_spec("streamlit"), "Requires Streamlit for UI testing")
+    def test_walkthrough_filters_and_hourly_drilldown(self):
+        from streamlit.testing.v1 import AppTest
+
+        app = AppTest.from_file(str(Path("app.py").resolve()), default_timeout=45).run()
+        app.selectbox[0].select("Mumbai").run()
+        app.radio[0].set_value("hour").run()
+        self.assertFalse(app.exception)
+        detail = app.tabs[0].dataframe[0].value
+        self.assertEqual(detail.index.tolist(), ["00:00", "01:00", "02:00", "03:00"])
+        self.assertEqual(detail.Orders.tolist(), [3807, 2706, 1597, 863])
+        totals = " ".join(item.value for item in app.tabs[0].markdown)
+        self.assertIn("8,973", totals)
+        self.assertIn("−₹9.41", totals)
+        for widget, value in zip(app.selectbox, ["Mumbai", "Day", "5", "control"], strict=True):
+            widget.select(value)
+        app.run()
+        self.assertFalse(app.exception)
+        self.assertEqual(app.tabs[0].dataframe[0].value.Orders.sum(), 2651)
+
     def test_questions(self):
         for question, expected in [
             ("Worst city by night margin", "Hyderabad"),
