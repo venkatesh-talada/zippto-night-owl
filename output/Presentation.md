@@ -2,6 +2,8 @@
 
 [Live dashboard](https://venkatesh-talada.github.io/zippto-night-owl/) · [Report and CFO memo](https://venkatesh-talada.github.io/zippto-night-owl/output/pdf/Zippto-Night-Owl-report.pdf) · [SQL and results](../Tables.md)
 
+**Before starting the timer**, open the dashboard and wait for Operations to show 29,343 orders. The first visit downloads Python and the data. Keep the PDF open on page 1 as a backup.
+
 ## 0:00–0:20 | Open Operations
 
 Zippto tested midnight delivery in four cities. Was it profitable, and did free delivery build a habit? My recommendation is to restore the fee and pause expansion. Over eight weeks, night deliveries lost about ₹6.32 lakh.

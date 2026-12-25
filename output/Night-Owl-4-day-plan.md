@@ -57,7 +57,9 @@
 
 ### After deployment
 
-- [ ] Open the public links in a private browser window after deployment. Check the four filters, drill-down, download, experiment chart and a sample question. Mumbai at night should show 8,973 orders and −₹9.41 per order.
+- [x] Open the [deployed version](https://github.com/venkatesh-talada/zippto-night-owl/actions/runs/51740820061) in Chrome Incognito. The public repository, dashboard and eight-page report opened without login. Mumbai showed 8,973 night orders at −₹9.41 per order.
+- [x] Check the live dashboard. The hourly CSV contained 3,807, 2,706, 1,597 and 863 orders. Mumbai, Day, Week 5 and Control together returned 2,651 deliveries. “AOV by city” matched Mumbai’s ₹578.04. The +45% scenario returned ₹11,666 and Reset restored −₹631,513. The fee experiment still used all 42,000 users.
+- [x] Verify that the published PDFs match the local files and that the public commit history covers 21–25 December 2026.
 - [ ] Rehearse the two-minute pitch and describe your own work and AI assistance accurately.
 
 **Suggested commit** — `Verify report answers and SQL and document the dashboard walkthrough`
